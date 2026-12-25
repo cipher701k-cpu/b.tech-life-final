@@ -1,0 +1,6 @@
+{
+  "name": "B.Tech Life",
+  "description": "A 3D walkable satire game inspired by Indian engineering college life — attend lectures, submit assignments, survive practicals, and discover what happens four years later.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
