@@ -147,8 +147,11 @@ export class BTechGameEngine {
   private marketCamPitch = 0.22;
   private marketCamDist = 6.2;
   private isDraggingLook = false;
+  private lookPointerId: number | null = null;
   private lastPointerX = 0;
   private lastPointerY = 0;
+  private resizeTimers: number[] = [];
+  private isCoarsePointer = false;
   private smoothCamPos = new THREE.Vector3(0, 4.4, 38.5);
   private smoothCamLook = new THREE.Vector3(0, 1.8, 25);
 
@@ -211,7 +214,15 @@ export class BTechGameEngine {
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
+    this.isCoarsePointer =
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(pointer: coarse)').matches || navigator.maxTouchPoints > 0);
+
+    const initW = container.clientWidth || window.visualViewport?.width || window.innerWidth;
+    const initH = container.clientHeight || window.visualViewport?.height || window.innerHeight;
+    const initAspect = initW / Math.max(1, initH);
+
+    this.renderer.setSize(initW, initH);
 
     container.innerHTML = '';
     container.appendChild(this.renderer.domElement);
@@ -219,10 +230,11 @@ export class BTechGameEngine {
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
+    this.renderer.domElement.style.touchAction = 'none';
 
     this.camera = new THREE.PerspectiveCamera(
-      52,
-      (container.clientWidth || window.innerWidth) / (container.clientHeight || window.innerHeight),
+      this.computeTargetFov(initAspect),
+      initAspect,
       0.18,
       260,
     );
@@ -384,6 +396,14 @@ export class BTechGameEngine {
     this.minimapCanvas = canvas;
   }
 
+  private computeTargetFov(aspect: number): number {
+    // Keep horizontal FOV comfortable on narrow portrait phones instead of zooming into a telescope
+    if (aspect < 1) {
+      return clamp(52 + (1 - aspect) * 42, 52, 74);
+    }
+    return 52;
+  }
+
   public setGraphicsQuality(quality: GraphicsQuality): void {
     this.graphicsQuality = quality;
     const dpr = window.devicePixelRatio || 1;
@@ -392,11 +412,11 @@ export class BTechGameEngine {
       this.renderer.shadowMap.enabled = false;
       this.sunKeyLight.castShadow = false;
     } else if (quality === 'medium') {
-      this.renderer.setPixelRatio(Math.min(dpr, 1.5));
+      this.renderer.setPixelRatio(Math.min(dpr, this.isCoarsePointer ? 1.25 : 1.5));
       this.renderer.shadowMap.enabled = false;
       this.sunKeyLight.castShadow = false;
     } else {
-      this.renderer.setPixelRatio(Math.min(dpr, 2));
+      this.renderer.setPixelRatio(Math.min(dpr, this.isCoarsePointer ? 1.75 : 2));
       this.renderer.shadowMap.enabled = true;
       this.sunKeyLight.castShadow = true;
     }
@@ -723,27 +743,33 @@ export class BTechGameEngine {
     this.touchMoveZ = 0;
     this.touchSprint = false;
     this.isDraggingLook = false;
+    this.lookPointerId = null;
   };
 
   private onPointerDown = (e: PointerEvent) => {
     if (e.target !== this.renderer.domElement) return;
+    if (this.isDraggingLook && this.lookPointerId !== null) return;
     this.audio.unlock();
     this.isDraggingLook = true;
+    this.lookPointerId = e.pointerId;
     this.lastPointerX = e.clientX;
     this.lastPointerY = e.clientY;
   };
 
   private onPointerMove = (e: PointerEvent) => {
-    if (!this.isDraggingLook) return;
+    if (!this.isDraggingLook || this.lookPointerId !== e.pointerId) return;
     const dx = e.clientX - this.lastPointerX;
     const dy = e.clientY - this.lastPointerY;
     this.lastPointerX = e.clientX;
     this.lastPointerY = e.clientY;
-    this.addCameraLookDelta(dx, dy);
+    const scale = e.pointerType === 'touch' ? 0.92 : 1.0;
+    this.addCameraLookDelta(dx * scale, dy * (e.pointerType === 'touch' ? 0.78 : 1.0));
   };
 
-  private onPointerUp = () => {
+  private onPointerUp = (e: PointerEvent) => {
+    if (this.lookPointerId !== null && e.pointerId !== this.lookPointerId) return;
     this.isDraggingLook = false;
+    this.lookPointerId = null;
   };
 
   private onWheel = (e: WheelEvent) => {
@@ -755,11 +781,24 @@ export class BTechGameEngine {
   };
 
   private onResize = () => {
-    const w = this.container.clientWidth || window.innerWidth;
-    const h = this.container.clientHeight || window.innerHeight;
-    this.camera.aspect = w / h;
+    const w = this.container.clientWidth || window.visualViewport?.width || window.innerWidth;
+    const h = this.container.clientHeight || window.visualViewport?.height || window.innerHeight;
+    if (w <= 0 || h <= 0) return;
+    const aspect = w / h;
+    this.camera.aspect = aspect;
+    this.camera.fov = this.computeTargetFov(aspect);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+  };
+
+  private onOrientationChange = () => {
+    this.onResize();
+    // Mobile browsers sometimes update innerWidth/innerHeight asynchronously after rotating
+    this.resizeTimers.forEach((id) => window.clearTimeout(id));
+    this.resizeTimers = [
+      window.setTimeout(this.onResize, 120),
+      window.setTimeout(this.onResize, 350),
+    ];
   };
 
   private bindEvents(): void {
@@ -767,20 +806,28 @@ export class BTechGameEngine {
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.onBlur);
     window.addEventListener('resize', this.onResize);
+    window.addEventListener('orientationchange', this.onOrientationChange);
+    window.visualViewport?.addEventListener('resize', this.onResize);
     window.addEventListener('pointerdown', this.onPointerDown);
     window.addEventListener('pointermove', this.onPointerMove);
     window.addEventListener('pointerup', this.onPointerUp);
+    window.addEventListener('pointercancel', this.onPointerUp);
     window.addEventListener('wheel', this.onWheel, { passive: true });
   }
 
   private unbindEvents(): void {
+    this.resizeTimers.forEach((id) => window.clearTimeout(id));
+    this.resizeTimers = [];
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onBlur);
     window.removeEventListener('resize', this.onResize);
+    window.removeEventListener('orientationchange', this.onOrientationChange);
+    window.visualViewport?.removeEventListener('resize', this.onResize);
     window.removeEventListener('pointerdown', this.onPointerDown);
     window.removeEventListener('pointermove', this.onPointerMove);
     window.removeEventListener('pointerup', this.onPointerUp);
+    window.removeEventListener('pointercancel', this.onPointerUp);
     window.removeEventListener('wheel', this.onWheel);
   }
 
@@ -852,12 +899,14 @@ export class BTechGameEngine {
     this.updateNpcs(this.campusNpcs, dt);
 
     if (this.phase === 'title') {
-      // Sweeping golden-hour overview framing the Main Gate, Academic Block (left), and Junction + Lecture Hall road!
+      // Sweeping overview framing the Main Gate, Academic Block (left), and Junction + Lecture Hall road!
+      // Pull back slightly on narrow portrait screens so the gate and buildings fit horizontally.
       const t = this.elapsed * 0.14;
-      const cx = 8 + Math.sin(t) * 14;
-      const cz = 35 + Math.cos(t * 0.8) * 4;
-      this.camera.position.set(cx, 11.2 + Math.sin(t * 1.2) * 1.0, cz);
-      this.camera.lookAt(2, 3.2, 3);
+      const portraitTitlePad = this.camera.aspect < 0.9 ? 11 : 0;
+      const cx = (this.camera.aspect < 0.9 ? 4 : 8) + Math.sin(t) * (this.camera.aspect < 0.9 ? 8 : 14);
+      const cz = 35 + portraitTitlePad + Math.cos(t * 0.8) * 4;
+      this.camera.position.set(cx, 11.2 + (portraitTitlePad ? 2.4 : 0) + Math.sin(t * 1.2) * 1.0, cz);
+      this.camera.lookAt(1, 3.2, 4);
       updateCharacterGait(this.player, 0, 0, this.elapsed);
       return;
     }
@@ -991,13 +1040,15 @@ export class BTechGameEngine {
 
     // Smooth GTA-style third-person chase camera with interior room pull-in + portrait adaptation + WALL CLIPPING!
     const zone = detectFloorZone(this.playerPos, BUILDING_FLOOR_ZONES);
-    const portraitPad = this.camera.aspect < 0.9 ? 1.8 : 0;
+    const isPortrait = this.camera.aspect < 0.9;
+    const portraitPad = isPortrait ? 1.4 : 0;
     const baseDist = this.cameraDist + portraitPad;
     const effectiveDist = zone ? Math.min(baseDist, 4.1) : baseDist;
     const effectivePitch = zone ? Math.min(this.cameraPitch, 0.16) : this.cameraPitch;
+    // On portrait phones, aim slightly lower than the head so the student sits comfortably above bottom touch controls
     const anchor = {
       x: this.playerPos.x,
-      y: this.playerPos.y + 1.52,
+      y: this.playerPos.y + (isPortrait && !zone ? 1.25 : 1.52),
       z: this.playerPos.z,
     };
     const desired = {
@@ -1174,10 +1225,11 @@ export class BTechGameEngine {
 
     // Smooth third-person chase camera in the market (slightly slower orbit on summary gameover screen)
     const camYaw = this.phase === 'gameover' ? this.marketCamYaw + Math.sin(this.elapsed * 0.3) * 0.2 : this.marketCamYaw;
-    const dist = this.marketCamDist + (this.camera.aspect < 0.9 ? 1.5 : 0);
+    const isMarketPortrait = this.camera.aspect < 0.9;
+    const dist = this.marketCamDist + (isMarketPortrait ? 1.2 : 0);
     const anchor = {
       x: this.marketPlayerPos.x,
-      y: this.marketPlayerPos.y + 1.48,
+      y: this.marketPlayerPos.y + (isMarketPortrait ? 1.25 : 1.48),
       z: this.marketPlayerPos.z,
     };
     const desired = {

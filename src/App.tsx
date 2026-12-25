@@ -312,10 +312,6 @@ export default function App() {
     engineRef.current?.interactCurrentContext();
   }, []);
 
-  const handleCameraLook = useCallback((dx: number, dy: number) => {
-    engineRef.current?.addCameraLookDelta(dx, dy);
-  }, []);
-
   const handleSelectChoice = useCallback(
     (choice: MissionChoice) => {
       if (!activeDialogMission) return;
@@ -346,7 +342,7 @@ export default function App() {
       : null;
 
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-[#0f2744] touch-none">
+    <div className="relative h-[100dvh] w-full overflow-hidden bg-[#0f2744] touch-none">
       <div ref={mountRef} className="fixed inset-0 h-full w-full touch-none" />
 
       {phase === 'title' && (
@@ -387,7 +383,6 @@ export default function App() {
         onSprintChange={handleSprintChange}
         onJump={handleJump}
         onInteract={handleInteractContext}
-        onCameraLook={handleCameraLook}
       />
 
       {activeDialogMission && phase === 'playing' && (
@@ -401,22 +396,22 @@ export default function App() {
 
       {npcDialog && phase === 'playing' && (
         <div
-          className="pointer-events-auto fixed inset-0 z-30 flex items-end justify-center p-5 sm:p-6"
+          className="pointer-events-auto fixed inset-0 z-30 flex items-end justify-center safe-p sm:p-6"
           onClick={() => setNpcDialog(null)}
           role="dialog"
           aria-label={`Dialogue with ${npcDialog.speaker}`}
         >
-          <div className="w-full max-w-md rounded-sm border border-[#93c5fd]/55 bg-[#0f2744]/95 p-5 text-[#f8fafc]">
+          <div className="w-full max-w-md rounded-sm border border-[#93c5fd]/55 bg-[#0f2744]/95 p-4 text-[#f8fafc] sm:p-5 landscape-sm:p-3.5">
             <div className="text-xs font-semibold tracking-wider text-[#93c5fd] uppercase">
               {npcDialog.speaker}
             </div>
-            <p className="mt-1.5 text-sm leading-relaxed text-[#dbeafe]">
+            <p className="mt-1.5 text-sm leading-relaxed text-[#dbeafe] landscape-sm:text-xs">
               “{npcDialog.line}”
             </p>
             <button
               type="button"
               onClick={() => setNpcDialog(null)}
-              className="mt-4 rounded-sm bg-[#2563eb] px-5 py-2 font-display text-lg font-bold tracking-wider text-[#f8fafc] uppercase hover:bg-[#1d4ed8] cursor-pointer"
+              className="mt-3.5 min-h-[42px] rounded-sm bg-[#2563eb] px-5 py-2 font-display text-lg font-bold tracking-wider text-[#f8fafc] uppercase hover:bg-[#1d4ed8] cursor-pointer landscape-sm:mt-2.5 landscape-sm:min-h-[36px] landscape-sm:py-1.5 landscape-sm:text-base"
             >
               Got it
             </button>

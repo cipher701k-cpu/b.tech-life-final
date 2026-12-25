@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+@custom-variant landscape-sm (@media (orientation: landscape) and (max-height: 520px));
+@custom-variant touch-device (@media (pointer: coarse));
+
 @theme {
   --font-display: "Barlow Condensed", sans-serif;
   --font-sans: "Plus Jakarta Sans", sans-serif;
@@ -9,17 +12,30 @@
 html,
 body,
 #root {
+  position: fixed;
+  inset: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
   margin: 0;
   padding: 0;
   overflow: hidden;
   overscroll-behavior: none;
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
   font-family: var(--font-sans);
   background-color: #0f2744;
   color: #f8fafc;
+}
+
+/* Allow vertical scrolling inside tall modals/dialogs despite global touch-action: none */
+.modal-scroll {
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
 .font-display {
@@ -33,6 +49,41 @@ body,
 
 .hud-text-shadow {
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.72), 0 0 2px rgba(0, 0, 0, 0.85);
+}
+
+/* Safe-area edge helpers for notched phones in both portrait and landscape */
+.safe-top {
+  top: max(0.75rem, env(safe-area-inset-top));
+}
+.safe-bottom {
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+.safe-left {
+  left: max(0.75rem, env(safe-area-inset-left));
+}
+.safe-right {
+  right: max(0.75rem, env(safe-area-inset-right));
+}
+.safe-p {
+  padding-top: max(1rem, env(safe-area-inset-top));
+  padding-right: max(1rem, env(safe-area-inset-right));
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  padding-left: max(1rem, env(safe-area-inset-left));
+}
+
+@media (min-width: 640px) and (min-height: 521px) {
+  .safe-top {
+    top: max(1.25rem, env(safe-area-inset-top));
+  }
+  .safe-bottom {
+    bottom: max(1.25rem, env(safe-area-inset-bottom));
+  }
+  .safe-left {
+    left: max(1.25rem, env(safe-area-inset-left));
+  }
+  .safe-right {
+    right: max(1.25rem, env(safe-area-inset-right));
+  }
 }
 
 @keyframes fadeInUp {
