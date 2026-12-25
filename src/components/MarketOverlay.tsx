@@ -137,8 +137,8 @@ export function MarketOverlay({
         </div>
       )}
 
-      {/* Bottom Dock: positioned cleanly above mobile joystick/buttons on portrait & compact landscape */}
-      <div className="absolute right-0 bottom-[calc(max(1.25rem,env(safe-area-inset-bottom))+8.25rem)] left-0 mx-auto flex w-full max-w-[calc(100vw-2rem)] flex-col items-center gap-1.5 sm:max-w-md landscape-sm:bottom-[max(0.75rem,env(safe-area-inset-bottom))] landscape-sm:max-w-[calc(100vw-18rem)] lg:bottom-5 lg:max-w-2xl">
+      {/* Bottom Dock: positioned cleanly above mobile joystick/buttons on portrait & between controls in landscape */}
+      <div className="absolute right-0 bottom-[calc(max(4.25rem,env(safe-area-inset-bottom)+3.75rem)+8.5rem)] left-0 mx-auto flex w-full max-w-[calc(100vw-2rem)] flex-col items-center gap-1.5 sm:max-w-md landscape-sm:bottom-[max(0.75rem,env(safe-area-inset-bottom))] landscape-sm:max-w-[calc(100vw-21rem)] lg:bottom-5 lg:max-w-2xl">
         {lastQuote && (
           <div className="max-w-full rounded-sm border border-[#93c5fd]/45 bg-[#0f2744]/92 px-3 py-1.5 text-center text-xs text-[#f8fafc] sm:max-w-md sm:px-3.5 sm:py-2 sm:text-sm landscape-sm:text-[11px] landscape-sm:py-1">
             {lastQuote}

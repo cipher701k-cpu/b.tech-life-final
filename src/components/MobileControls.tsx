@@ -190,16 +190,14 @@ export function MobileControls({
         />
       </div>
 
-      {/* Bottom-right Finger-Sized Action Buttons */}
+      {/* Bottom-right Finger-Sized Action Buttons (lifted above bottom-right host badges like Netlify) */}
       <div
         className="pointer-events-auto absolute flex items-end gap-2.5 landscape-sm:gap-2"
         style={{
           bottom: isCompactLandscape
-            ? 'max(0.75rem, env(safe-area-inset-bottom))'
-            : 'max(1.25rem, env(safe-area-inset-bottom))',
-          right: isCompactLandscape
-            ? 'max(1rem, env(safe-area-inset-right))'
-            : 'max(1.25rem, env(safe-area-inset-right))',
+            ? 'max(4.5rem, calc(env(safe-area-inset-bottom) + 4rem))'
+            : 'max(4.25rem, calc(env(safe-area-inset-bottom) + 3.75rem))',
+          right: 'max(1.25rem, env(safe-area-inset-right))',
         }}
       >
         {/* Contextual Interact / Beg Button */}
